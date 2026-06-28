@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCL 股票金融仪表板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .refresh-btn {
+            margin-top: 15px;
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background 0.3s;
+        }
+
+        .refresh-btn:hover {
+            background: #5568d3;
+        }
+
+        .refresh-btn.loading {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: #667eea;
+            border-radius: 2px;
+        }
+
+        .data-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .data-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .data-label {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .data-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+            word-break: break-word;
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .history-table thead {
+            background: #f0f0f0;
+        }
+
+        .history-table th {
+            padding: 12px;
+            text-align: left;
+            font-size: 12px;
+            color: #666;
+            font-weight: 600;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .history-table td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+
+        .history-table tbody tr:hover {
+            background: #f9f9f9;
+        }
+
+        .loading-spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .empty {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border: 1px solid #f5c6cb;
+        }
+
+        .update-time {
+            font-size: 12px;
+            color: #999;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .data-value {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 TCL 股票金融仪表板</h1>
+            <p>每日数据自动更新 | 实时对比分析</p>
+            <button class="refresh-btn" id="refreshBtn">🔄 手动刷新数据</button>
+            <div class="update-time">最后更新：<span id="lastUpdate">加载中...</span></div>
+        </div>
+
+        <div class="content">
+            <!-- 左侧：显示最新数据 -->
+            <div class="card">
+                <div class="card-title">📊 最新数据</div>
+                <div id="errorMsg"></div>
+                <div id="latestData" class="data-grid">
+                    <div class="empty">
+                        <div class="loading-spinner"></div>
+                        <p style="margin-top: 15px;">正在加载数据...</p>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; border-top: 1px solid #eee; padding-top: 20px;">
+                    <div class="card-title">📈 历史对比（最近7天）</div>
+                    <div style="overflow-x: auto;">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>日期</th>
+                                    <th>TCL股价</th>
+                                    <th>硅片价格</th>
+                                    <th>出清进度</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <tr>
+                                    <td colspan="4" class="empty">加载中...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：信息面板 -->
+            <div class="card">
+                <div class="card-title">ℹ️ 数据说明</div>
+                <div style="line-height: 1.8; color: #666; font-size: 14px;">
+                    <p style="margin-bottom: 15px;">
+                        <strong>📱 数据来源：</strong><br>
+                        从 Google Sheet 自动读取
+                    </p>
+                    <p style="margin-bottom: 15px;">
+                        <strong>🔄 更新频率：</strong><br>
+                        每小时自动刷新一次
+                    </p>
+                    <p style="margin-bottom: 15px;">
+                        <strong>📊 显示内容：</strong><br>
+                        • TCL 股价（元）<br>
+                        • 硅片价格（元/kg）<br>
+                        • 光伏出清进度（%）<br>
+                        • 预测分析
+                    </p>
+                    <p style="margin-bottom: 15px;">
+                        <strong>📈 历史数据：</strong><br>
+                        显示最近7天的数据对比
+                    </p>
+                    <p style="margin-bottom: 15px; padding-top: 15px; border-top: 1px solid #eee;">
+                        <strong>💡 如何更新数据：</strong><br>
+                        在你的 Google Sheet 里更新数据，网页会自动读取（可能需要1-2分钟）
+                    </p>
+                </div>
+
+                <div style="margin-top: 25px; padding-top: 15px; border-top: 1px solid #eee;">
+                    <div style="font-size: 12px; color: #999;">
+                        <p>Google Sheet 链接：</p>
+                        <a href="https://docs.google.com/spreadsheets/d/1369FGUpM4yTUBjxLf0b0rXlkQzLkxwLzhlf7V7EyQkI/edit" target="_blank" style="color: #667eea; word-break: break-all;">
+                            点击编辑 Google Sheet
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Google Sheet ID
+        const SHEET_ID = '1369FGUpM4yTUBjxLf0b0rXlkQzLkxwLzhlf7V7EyQkI';
+        const SHEET_NAME = '工作表1'; // 默认的工作表名称
+        
+        // Google Sheets API - 公开 CSV 格式
+        const CSV_URL = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
+
+        // 初始化
+        function init() {
+            loadData();
+            document.getElementById('refreshBtn').addEventListener('click', () => {
+                loadData();
+            });
+
+            // 每小时自动刷新一次
+            setInterval(loadData, 3600000);
+        }
+
+        // 加载数据
+        async function loadData() {
+            const btn = document.getElementById('refreshBtn');
+            btn.classList.add('loading');
+            btn.disabled = true;
+
+            try {
+                const response = await fetch(CSV_URL);
+                if (!response.ok) {
+                    throw new Error('无法获取数据');
+                }
+
+                const csv = await response.text();
+                const data = parseCSV(csv);
+
+                if (data.length === 0) {
+                    showError('Sheet 中没有数据，请先添加数据');
+                    return;
+                }
+
+                displayLatestData(data);
+                displayHistory(data);
+                updateLastTime();
+                clearError();
+
+            } catch (error) {
+                console.error('错误:', error);
+                showError('无法加载数据。请确保 Google Sheet 已设置为"任何人可查看"');
+            } finally {
+                btn.classList.remove('loading');
+                btn.disabled = false;
+            }
+        }
+
+        // 解析 CSV
+        function parseCSV(csv) {
+            const lines = csv.trim().split('\n');
+            if (lines.length < 2) return [];
+
+            const headers = lines[0].split(',').map(h => h.trim());
+            const data = [];
+
+            for (let i = 1; i < lines.length; i++) {
+                const values = lines[i].split(',').map(v => v.trim());
+                if (values[0]) { // 确保日期不为空
+                    const row = {};
+                    headers.forEach((header, index) => {
+                        row[header] = values[index] || '';
+                    });
+                    data.push(row);
+                }
+            }
+
+            return data;
+        }
+
+        // 显示最新数据
+        function displayLatestData(data) {
+            if (data.length === 0) return;
+
+            const latest = data[data.length - 1];
+            const latestDataDiv = document.getElementById('latestData');
+
+            latestDataDiv.innerHTML = `
+                <div class="data-item">
+                    <div class="data-label">TCL 股价</div>
+                    <div class="data-value">${latest['TCL股价(元)'] || '--'} 元</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">硅片价格</div>
+                    <div class="data-value">${latest['硅片价格(元/kg)'] || '--'} 元/kg</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">光伏出清进度</div>
+                    <div class="data-value">${latest['光伏出清(%)'] || '--'}%</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">预测分析</div>
+                    <div class="data-value" style="font-size: 14px; white-space: pre-wrap; word-break: break-word;">
+                        ${latest['预测分析'] || '--'}
+                    </div>
+                </div>
+                <div class="update-time">
+                    📅 日期：${latest['日期'] || '--'}
+                </div>
+            `;
+        }
+
+        // 显示历史数据
+        function displayHistory(data) {
+            const tbody = document.getElementById('historyBody');
+
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+                return;
+            }
+
+            // 显示最近7条
+            const recent = data.slice(-7).reverse();
+
+            tbody.innerHTML = recent.map(item => `
+                <tr>
+                    <td>${item['日期'] || '--'}</td>
+                    <td>${item['TCL股价(元)'] || '--'} 元</td>
+                    <td>${item['硅片价格(元/kg)'] || '--'} 元/kg</td>
+                    <td>${item['光伏出清(%)'] || '--'}%</td>
+                </tr>
+            `).join('');
+        }
+
+        // 显示错误信息
+        function showError(message) {
+            const errorDiv = document.getElementById('errorMsg');
+            errorDiv.className = 'error';
+            errorDiv.textContent = '⚠️ ' + message;
+        }
+
+        // 清除错误信息
+        function clearError() {
+            const errorDiv = document.getElementById('errorMsg');
+            errorDiv.className = '';
+            errorDiv.textContent = '';
+        }
+
+        // 更新最后更新时间
+        function updateLastTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('lastUpdate').textContent = timeStr;
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
