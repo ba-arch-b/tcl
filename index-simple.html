@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TCL 股票金融仪表板</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 12px;
+            padding: 30px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 32px;
+            color: #333;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .content {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 25px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .card-title::before {
+            content: '';
+            width: 4px;
+            height: 24px;
+            background: #667eea;
+            border-radius: 2px;
+        }
+
+        .data-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        .data-item {
+            background: #f9f9f9;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .data-label {
+            font-size: 12px;
+            color: #999;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        .data-value {
+            font-size: 28px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+
+        .form-group input,
+        .form-group textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            font-family: inherit;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus,
+        .form-group textarea:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background: #5568d3;
+        }
+
+        .btn:active {
+            transform: scale(0.98);
+        }
+
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        .history-table thead {
+            background: #f0f0f0;
+        }
+
+        .history-table th {
+            padding: 12px;
+            text-align: left;
+            font-size: 12px;
+            color: #666;
+            font-weight: 600;
+            border-bottom: 2px solid #667eea;
+        }
+
+        .history-table td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+            font-size: 14px;
+        }
+
+        .history-table tbody tr:hover {
+            background: #f9f9f9;
+        }
+
+        .message {
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            font-size: 14px;
+        }
+
+        .message.success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .message.error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .empty {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+
+        @media (max-width: 768px) {
+            .content {
+                grid-template-columns: 1fr;
+            }
+
+            .header h1 {
+                font-size: 24px;
+            }
+
+            .data-value {
+                font-size: 24px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>💰 TCL 股票金融仪表板</h1>
+            <p>每日数据更新 | 实时对比分析</p>
+        </div>
+
+        <div class="content">
+            <!-- 左侧：显示最新数据 -->
+            <div class="card">
+                <div class="card-title">📊 最新数据</div>
+                <div id="latestData" class="data-grid">
+                    <div class="data-item">
+                        <div class="data-label">TCL 股价</div>
+                        <div class="data-value">-- 元</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">硅片价格</div>
+                        <div class="data-value">-- 元/kg</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">光伏出清进度</div>
+                        <div class="data-value">--</div>
+                    </div>
+                    <div class="data-item">
+                        <div class="data-label">预测分析</div>
+                        <div class="data-value">--</div>
+                    </div>
+                </div>
+
+                <div style="margin-top: 25px; border-top: 1px solid #eee; padding-top: 20px;">
+                    <div class="card-title">📈 历史对比（最近7天）</div>
+                    <div style="overflow-x: auto;">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>日期</th>
+                                    <th>TCL股价</th>
+                                    <th>硅片价格</th>
+                                    <th>出清进度</th>
+                                </tr>
+                            </thead>
+                            <tbody id="historyBody">
+                                <tr>
+                                    <td colspan="4" class="empty">暂无数据</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：输入表单 -->
+            <div class="card">
+                <div class="card-title">✏️ 输入今日数据</div>
+                <div id="message"></div>
+
+                <form id="dataForm">
+                    <div class="form-group">
+                        <label for="stockPrice">TCL 股价（元）</label>
+                        <input type="number" id="stockPrice" placeholder="例如: 8.75" step="0.01" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="siliconPrice">硅片价格（元/kg）</label>
+                        <input type="number" id="siliconPrice" placeholder="例如: 120" step="0.1" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="photovoltaicProgress">光伏出清进度（%）</label>
+                        <input type="number" id="photovoltaicProgress" placeholder="例如: 65" min="0" max="100" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="prediction">预测分析</label>
+                        <textarea id="prediction" placeholder="例如: 预计69天涨到14.4元，或其他分析内容" required></textarea>
+                    </div>
+
+                    <button type="submit" class="btn">📤 提交数据</button>
+                </form>
+
+                <div style="margin-top: 25px; padding-top: 20px; border-top: 1px solid #eee; font-size: 12px; color: #999; line-height: 1.8;">
+                    <p><strong>💡 使用说明：</strong></p>
+                    <ul style="margin-left: 20px; margin-top: 10px;">
+                        <li>每天填一次数据，点提交</li>
+                        <li>数据自动保存到浏览器</li>
+                        <li>刷新页面也不会丢失</li>
+                        <li>自动显示最近7天的对比</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 本地存储 key
+        const STORAGE_KEY = 'tcl_dashboard_data';
+
+        // 初始化
+        function init() {
+            loadData();
+            document.getElementById('dataForm').addEventListener('submit', handleSubmit);
+        }
+
+        // 获取数据
+        function getData() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            return data ? JSON.parse(data) : [];
+        }
+
+        // 保存数据
+        function saveData(data) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        }
+
+        // 加载数据到页面
+        function loadData() {
+            const data = getData();
+            
+            if (data.length === 0) {
+                displayEmptyState();
+                return;
+            }
+
+            // 显示最新数据
+            const latest = data[data.length - 1];
+            displayLatestData(latest);
+
+            // 显示历史数据
+            displayHistory(data);
+        }
+
+        // 显示最新数据
+        function displayLatestData(data) {
+            const latestDataDiv = document.getElementById('latestData');
+            latestDataDiv.innerHTML = `
+                <div class="data-item">
+                    <div class="data-label">TCL 股价</div>
+                    <div class="data-value">${data.stockPrice} 元</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">硅片价格</div>
+                    <div class="data-value">${data.siliconPrice} 元/kg</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">光伏出清进度</div>
+                    <div class="data-value">${data.photovoltaicProgress}%</div>
+                </div>
+                <div class="data-item">
+                    <div class="data-label">预测分析</div>
+                    <div class="data-value" style="font-size: 14px; white-space: pre-wrap; word-break: break-word;">${data.prediction}</div>
+                </div>
+                <div style="font-size: 12px; color: #999; margin-top: 15px;">
+                    📅 更新时间：${new Date(data.date).toLocaleString('zh-CN')}
+                </div>
+            `;
+        }
+
+        // 显示历史数据表格
+        function displayHistory(data) {
+            const tbody = document.getElementById('historyBody');
+            
+            // 只显示最近7条
+            const recent = data.slice(-7).reverse();
+            
+            if (recent.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = recent.map(item => `
+                <tr>
+                    <td>${new Date(item.date).toLocaleDateString('zh-CN')}</td>
+                    <td>${item.stockPrice} 元</td>
+                    <td>${item.siliconPrice} 元/kg</td>
+                    <td>${item.photovoltaicProgress}%</td>
+                </tr>
+            `).join('');
+        }
+
+        // 显示空状态
+        function displayEmptyState() {
+            const latestDataDiv = document.getElementById('latestData');
+            latestDataDiv.innerHTML = `
+                <div style="text-align: center; padding: 40px 20px; color: #999;">
+                    <p style="font-size: 16px; margin-bottom: 10px;">还没有数据</p>
+                    <p style="font-size: 12px;">在右侧表单输入今日数据，点提交即可</p>
+                </div>
+            `;
+            
+            const tbody = document.getElementById('historyBody');
+            tbody.innerHTML = '<tr><td colspan="4" class="empty">暂无数据</td></tr>';
+        }
+
+        // 处理表单提交
+        function handleSubmit(e) {
+            e.preventDefault();
+
+            const stockPrice = document.getElementById('stockPrice').value;
+            const siliconPrice = document.getElementById('siliconPrice').value;
+            const photovoltaicProgress = document.getElementById('photovoltaicProgress').value;
+            const prediction = document.getElementById('prediction').value;
+
+            const newData = {
+                date: new Date().toISOString(),
+                stockPrice,
+                siliconPrice,
+                photovoltaicProgress,
+                prediction
+            };
+
+            // 检查今天是否已经有数据，有则替换，没有则新增
+            const data = getData();
+            const today = new Date().toDateString();
+            const todayIndex = data.findIndex(item => new Date(item.date).toDateString() === today);
+
+            if (todayIndex !== -1) {
+                data[todayIndex] = newData;
+                showMessage('✅ 今日数据已更新', 'success');
+            } else {
+                data.push(newData);
+                showMessage('✅ 数据已保存', 'success');
+            }
+
+            saveData(data);
+            loadData();
+
+            // 清空表单
+            document.getElementById('dataForm').reset();
+
+            // 3秒后隐藏提示
+            setTimeout(() => {
+                document.getElementById('message').innerHTML = '';
+            }, 3000);
+        }
+
+        // 显示提示消息
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = `message ${type}`;
+            messageDiv.textContent = text;
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
